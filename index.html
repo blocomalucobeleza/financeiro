@@ -4,19 +4,27 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Painel de Controle Financeiro 2026</title>
+    <title>Bloco Maluco Beleza — Painel de Controle Financeiro 2026</title>
+    <link rel="icon" type="image/png" href="Logo.png" />
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
         :root {
-            --bg: #f8fafc;
+            --cyan: #39bee5;
+            --cyan-dark: #147e9e;
+            --cyan-hover: #25acd6;
+            --cyan-soft: #eaf8fd;
+            --cyan-border: #9adbf0;
+            --red: #bf1339;
+            --red-soft: #fdf2f5;
+            --red-border: #f3b3c1;
+            --black: #101211;
+            --white: #ffffff;
+            --bg: #f2fafd;
             --card: #ffffff;
-            --border: #e2e8f0;
-            --text: #0f172a;
-            --muted: #64748b;
-            --purple: #7c3aed;
-            --red: #ef4444;
-            --green: #16a34a;
+            --border: #d6edf5;
+            --text: #101211;
+            --muted: #4b5c61;
         }
 
         * {
@@ -42,17 +50,47 @@
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 16px;
+            gap: 20px;
             margin-bottom: 24px;
+            padding: 20px 24px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-top: 5px solid var(--cyan);
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(16, 18, 17, 0.05);
         }
 
-        header h1 {
-            font-size: 1.5rem;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .brand-logo {
+            width: 88px;
+            height: 88px;
+            object-fit: contain;
+            flex-shrink: 0;
+            filter: drop-shadow(0 2px 4px rgba(16, 18, 17, 0.12));
+        }
+
+        .brand-text h1 {
+            font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+            font-weight: 800;
+            line-height: 1.08;
+            letter-spacing: -0.02em;
+            color: var(--black);
+        }
+
+        .brand-tagline {
+            font-size: 1rem;
             font-weight: 700;
+            color: var(--red);
+            margin-top: 4px;
         }
 
         header p {
-            font-size: 0.875rem;
+            font-size: 0.85rem;
             color: var(--muted);
             margin-top: 4px;
         }
@@ -66,24 +104,36 @@
 
         select,
         button {
-            padding: 8px 12px;
+            padding: 9px 14px;
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--card);
             color: var(--text);
             font-size: 0.875rem;
             cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        select:focus,
+        button:focus {
+            outline: 2px solid var(--cyan);
+            outline-offset: 1px;
+        }
+
+        select:hover {
+            border-color: var(--cyan);
         }
 
         button.refresh {
-            background: var(--purple);
-            color: #fff;
-            border-color: var(--purple);
-            font-weight: 600;
+            background: var(--cyan);
+            color: var(--black);
+            border-color: var(--cyan);
+            font-weight: 700;
         }
 
         button.refresh:hover {
-            opacity: 0.9;
+            background: var(--cyan-hover);
+            border-color: var(--cyan-hover);
         }
 
         .kpis {
@@ -96,21 +146,32 @@
         .kpi-card {
             background: var(--card);
             border: 1px solid var(--border);
+            border-top: 4px solid var(--black);
             border-radius: 12px;
             padding: 20px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 1px 3px rgba(16, 18, 17, 0.04);
+        }
+
+        .kpi-card.kpi-in {
+            border-top-color: var(--cyan);
+        }
+
+        .kpi-card.kpi-out {
+            border-top-color: var(--red);
         }
 
         .kpi-card.highlight {
-            border-color: #ddd6fe;
-            background: #faf8ff;
+            border-color: var(--cyan-border);
+            border-top: 4px solid var(--cyan);
+            background: var(--cyan-soft);
         }
 
         .kpi-label {
             font-size: 0.8rem;
             color: var(--muted);
-            font-weight: 600;
+            font-weight: 700;
             text-transform: uppercase;
+            letter-spacing: 0.03em;
         }
 
         .kpi-value {
@@ -137,18 +198,36 @@
             }
         }
 
+        @media (max-width: 600px) {
+            body {
+                padding: 16px;
+            }
+
+            header {
+                padding: 16px;
+            }
+
+            .brand-logo {
+                width: 64px;
+                height: 64px;
+            }
+        }
+
         .panel {
             background: var(--card);
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 20px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 1px 3px rgba(16, 18, 17, 0.04);
         }
 
         .panel h2 {
             font-size: 1.05rem;
-            font-weight: 600;
+            font-weight: 700;
+            color: var(--black);
             margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--cyan-soft);
         }
 
         .chart-wrap {
@@ -168,24 +247,25 @@
             align-items: center;
             padding: 10px 12px;
             border-radius: 8px;
-            background: #f8fafc;
-            border: 1px solid #f1f5f9;
+            background: #f7fcfe;
+            border: 1px solid #e1f2f8;
             font-size: 0.9rem;
         }
 
         .group-item.active {
-            border-color: var(--purple);
-            background: #f5f3ff;
+            border-color: var(--cyan);
+            background: var(--cyan-soft);
+            font-weight: 600;
         }
 
         .pos {
-            color: var(--green);
-            font-weight: 600;
+            color: var(--cyan-dark);
+            font-weight: 700;
         }
 
         .neg {
             color: var(--red);
-            font-weight: 600;
+            font-weight: 700;
         }
 
         .neutral {
@@ -204,16 +284,16 @@
 
         .status.error {
             display: block;
-            background: #fef2f2;
-            color: #b91c1c;
-            border: 1px solid #fecaca;
+            background: var(--red-soft);
+            color: var(--red);
+            border: 1px solid var(--red-border);
         }
 
         .status.loading {
             display: block;
-            background: #eff6ff;
-            color: #1d4ed8;
-            border: 1px solid #bfdbfe;
+            background: var(--cyan-soft);
+            color: var(--cyan-dark);
+            border: 1px solid var(--cyan-border);
         }
     </style>
 </head>
@@ -221,9 +301,13 @@
 <body>
     <div class="container">
         <header>
-            <div>
-                <h1>Painel de Controle Financeiro 2026</h1>
-                <p id="subtitle">Dados sincronizados com Google Sheets</p>
+            <div class="brand">
+                <img src="Logo.png" alt="Logo Bloco Maluco Beleza" class="brand-logo" />
+                <div class="brand-text">
+                    <h1>Bloco Maluco Beleza</h1>
+                    <div class="brand-tagline">Painel de Controle Financeiro 2026</div>
+                    <p id="subtitle">Dados sincronizados com Google Sheets</p>
+                </div>
             </div>
             <div class="controls">
                 <select id="monthFilter">
@@ -239,12 +323,12 @@
         <div id="statusMsg" class="status"></div>
 
         <section class="kpis">
-            <div class="kpi-card">
+            <div class="kpi-card kpi-in">
                 <div class="kpi-label">Entradas</div>
                 <div class="kpi-value pos" id="kpiEntradas">R$ 0,00</div>
                 <div class="kpi-sub" id="kpiEntradasSub">Ano completo</div>
             </div>
-            <div class="kpi-card">
+            <div class="kpi-card kpi-out">
                 <div class="kpi-label">Saídas</div>
                 <div class="kpi-value neg" id="kpiSaidas">R$ 0,00</div>
                 <div class="kpi-sub" id="kpiSaidasSub">Ano completo</div>
@@ -511,10 +595,10 @@
             }
 
             const entColors = entSeries.map((_, i) =>
-                mVal === "ALL" || Number(mVal) === i ? "#7c3aed" : "rgba(124, 58, 237, 0.2)"
+                mVal === "ALL" || Number(mVal) === i ? "#39bee5" : "rgba(57, 190, 229, 0.22)"
             );
             const saiColors = saiSeries.map((_, i) =>
-                mVal === "ALL" || Number(mVal) === i ? "#ef4444" : "rgba(239, 68, 68, 0.2)"
+                mVal === "ALL" || Number(mVal) === i ? "#bf1339" : "rgba(191, 19, 57, 0.22)"
             );
 
             if (chartInstance) chartInstance.destroy();
@@ -531,6 +615,9 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
+                        legend: {
+                            labels: { color: "#101211" }
+                        },
                         tooltip: {
                             callbacks: {
                                 label: (ctx) => `${ctx.dataset.label}: ${formatBRL(ctx.raw)}`
@@ -538,9 +625,14 @@
                         }
                     },
                     scales: {
+                        x: {
+                            ticks: { color: "#4b5c61" },
+                            grid: { display: false }
+                        },
                         y: {
                             beginAtZero: true,
-                            ticks: { callback: (v) => formatBRL(v) }
+                            ticks: { color: "#4b5c61", callback: (v) => formatBRL(v) },
+                            grid: { color: "#e1f2f8" }
                         }
                     }
                 }
