@@ -257,7 +257,6 @@
             <div class="kpi-card highlight">
                 <div class="kpi-label">Saldo Total</div>
                 <div class="kpi-value" id="kpiSaldoTotal">R$ 0,00</div>
-                <div class="kpi-sub" id="kpiSaldoTotalSub">Inclui saldo anterior</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Média Mensal</div>
@@ -480,18 +479,6 @@
             const saldoTotalEl = document.getElementById("kpiSaldoTotal");
             saldoTotalEl.textContent = formatBRL(saldoTotal);
             saldoTotalEl.className = "kpi-value " + (saldoTotal >= 0 ? "pos" : "neg");
-
-            const baseTexto = `${saldoAnterior.label}: ${formatBRL(saldoAnterior.valor)}`;
-            const saldoTotalSubEl = document.getElementById("kpiSaldoTotalSub");
-            if (gVal !== "ALL") {
-                saldoTotalSubEl.textContent = mVal === "ALL"
-                    ? `Caixa geral (${baseTexto})`
-                    : `Caixa geral até ${periodoLabel} (${baseTexto})`;
-            } else {
-                saldoTotalSubEl.textContent = mVal === "ALL"
-                    ? `Inclui ${baseTexto}`
-                    : `Acumulado até ${periodoLabel} (${baseTexto})`;
-            }
 
             const mediaEl = document.getElementById("kpiMedia");
             mediaEl.textContent = formatBRL(media);
