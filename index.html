@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel de Controle Financeiro 2026</title>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --purple: #7c3aed;
+            --red: #ef4444;
+            --green: #16a34a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        header p {
+            font-size: 0.875rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        select,
+        button {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card);
+            color: var(--text);
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+
+        button.refresh {
+            background: var(--purple);
+            color: #fff;
+            border-color: var(--purple);
+            font-weight: 600;
+        }
+
+        button.refresh:hover {
+            opacity: 0.9;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .kpi-label {
+            font-size: 0.8rem;
+            color: var(--muted);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .kpi-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+
+        .kpi-sub {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .panel h2 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: 360px;
+        }
+
+        .group-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .group-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+
+        .group-item.active {
+            border-color: var(--purple);
+            background: #f5f3ff;
+        }
+
+        .pos {
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        .neg {
+            color: var(--red);
+            font-weight: 600;
+        }
+
+        .neutral {
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .status {
+            text-align: center;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            display: none;
+        }
+
+        .status.error {
+            display: block;
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+
+        .status.loading {
+            display: block;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Painel de Controle Financeiro 2026</h1>
+                <p id="subtitle">Dados sincronizados com Google Sheets</p>
+            </div>
+            <div class="controls">
+                <select id="monthFilter">
+                    <option value="ALL">Todos os meses</option>
+                </select>
+                <select id="groupFilter">
+                    <option value="ALL">Todos os grupos</option>
+                </select>
+                <button class="refresh" onclick="loadData()">Atualizar</button>
+            </div>
+        </header>
+
+        <div id="statusMsg" class="status"></div>
+
+        <section class="kpis">
+            <div class="kpi-card">
+                <div class="kpi-label">Entradas</div>
+                <div class="kpi-value pos" id="kpiEntradas">R$ 0,00</div>
+                <div class="kpi-sub" id="kpiEntradasSub">Ano completo</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Saídas</div>
+                <div class="kpi-value neg" id="kpiSaidas">R$ 0,00</div>
+                <div class="kpi-sub" id="kpiSaidasSub">Ano completo</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Resultado Líquido</div>
+                <div class="kpi-value" id="kpiSaldo">R$ 0,00</div>
+                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Média Mensal</div>
+                <div class="kpi-value" id="kpiMedia">R$ 0,00</div>
+                <div class="kpi-sub">Saldo médio por mês</div>
+            </div>
+        </section>
+
+        <section class="grid">
+            <div class="panel">
+                <h2 id="chartTitle">Entradas vs. Saídas por Mês (2026)</h2>
+                <div class="chart-wrap">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 id="groupTitle">Grupos Financeiros (Total 2026)</h2>
+                <div class="group-list" id="groupList"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // =========================================================================
+        // COLE AQUI OS LINKS CSV PUBLICADOS DO GOOGLE SHEETS
+        // =========================================================================
+        const URL_RESUMO_MENSAL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT8opKAOrbW1Cl7VMcpQehVSL6haEkBtHHEcGeBKRxjU1moKcyI4EVkyd_3YyI2dDeqFlJjF7xlhmFE/pub?gid=20260001&single=true&output=csv";
+        const URL_RESUMO_GRUPO = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT8opKAOrbW1Cl7VMcpQehVSL6haEkBtHHEcGeBKRxjU1moKcyI4EVkyd_3YyI2dDeqFlJjF7xlhmFE/pub?gid=20260002&single=true&output=csv";
+        // =========================================================================
+
+        const MONTH_LABELS = [
+            "jan./2026", "fev./2026", "mar./2026", "abr./2026",
+            "mai./2026", "jun./2026", "jul./2026", "ago./2026",
+            "set./2026", "out./2026", "nov./2026", "dez./2026"
+        ];
+
+        let monthlyData = []; // [{ label, entradas, saidas, saldo }]
+        let groupData = [];   // [{ name, months: [12], total }]
+        let chartInstance = null;
+
+        function parseBRL(val) {
+            if (typeof val === "number") return val;
+            if (!val) return 0;
+            let s = String(val).trim();
+            const isNeg = s.includes("-") || s.includes("\u2212");
+            s = s.replace(/[R$\s\-\u2212]/g, "");
+            if (s.includes(",") && s.includes(".")) {
+                s = s.replace(/\./g, "").replace(",", ".");
+            } else if (s.includes(",")) {
+                s = s.replace(",", ".");
+            }
+            const num = parseFloat(s) || 0;
+            return isNeg ? -Math.abs(num) : num;
+        }
+
+        function formatBRL(num) {
+            return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        }
+
+        function setStatus(type, msg) {
+            const el = document.getElementById("statusMsg");
+            el.className = "status " + (type || "");
+            el.textContent = msg || "";
+        }
+
+        async function fetchCSV(url) {
+            const resp = await fetch(url, { cache: "no-store" });
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status} ao buscar CSV.`);
+            }
+            const text = (await resp.text()).replace(/^\uFEFF/, "");
+            const parsed = Papa.parse(text, { skipEmptyLines: false });
+            return parsed.data;
+        }
+
+        function parseMonthlyCSV(rows) {
+            // Encontra a linha de cabeçalho que contém "Mês" e "Entradas"
+            const headerIdx = rows.findIndex(r =>
+                r.some(c => String(c).trim() === "Mês") &&
+                r.some(c => String(c).trim() === "Entradas")
+            );
+            if (headerIdx === -1) throw new Error("Cabeçalho não encontrado em Resumo_Mensal_2026.");
+
+            const header = rows[headerIdx].map(c => String(c).trim());
+            const colMes = header.indexOf("Mês");
+            const colEnt = header.indexOf("Entradas");
+            const colSai = header.indexOf("Saídas");
+            const colSal = header.indexOf("Saldo do Mês");
+
+            const result = [];
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+                const row = rows[i];
+                const mesRaw = String(row[colMes] || "").trim();
+                if (!mesRaw || mesRaw.toLowerCase().includes("total")) break;
+
+                result.push({
+                    label: MONTH_LABELS[result.length] || mesRaw,
+                    entradas: parseBRL(row[colEnt]),
+                    saidas: Math.abs(parseBRL(row[colSai])),
+                    saldo: parseBRL(row[colSal])
+                });
+                if (result.length === 12) break;
+            }
+            return result;
+        }
+
+        function parseGroupCSV(rows) {
+            const headerIdx = rows.findIndex(r => r.some(c => String(c).trim() === "Grupo"));
+            if (headerIdx === -1) throw new Error("Cabeçalho não encontrado em Resumo_Grupo_Mensal_2026.");
+
+            const header = rows[headerIdx].map(c => String(c).trim());
+            const colGrupo = header.indexOf("Grupo");
+            const colTotal = header.indexOf("Total 2026");
+
+            const result = [];
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+                const row = rows[i];
+                const name = String(row[colGrupo] || "").trim();
+                if (!name || name.toLowerCase().startsWith("total")) break;
+
+                const months = [];
+                for (let m = 1; m <= 12; m++) {
+                    months.push(parseBRL(row[colGrupo + m]));
+                }
+                const total = colTotal !== -1 ? parseBRL(row[colTotal]) : months.reduce((a, b) => a + b, 0);
+                result.push({ name, months, total });
+            }
+            return result;
+        }
+
+        function populateFilters() {
+            const mSelect = document.getElementById("monthFilter");
+            const gSelect = document.getElementById("groupFilter");
+            const curM = mSelect.value;
+            const curG = gSelect.value;
+
+            mSelect.innerHTML = '<option value="ALL">Todos os meses</option>';
+            monthlyData.forEach((m, idx) => {
+                const opt = document.createElement("option");
+                opt.value = idx;
+                opt.textContent = m.label;
+                mSelect.appendChild(opt);
+            });
+
+            gSelect.innerHTML = '<option value="ALL">Todos os grupos</option>';
+            groupData.forEach((g) => {
+                const opt = document.createElement("option");
+                opt.value = g.name;
+                opt.textContent = g.name;
+                gSelect.appendChild(opt);
+            });
+
+            if (curM) mSelect.value = curM;
+            if (curG) gSelect.value = curG;
+        }
+
+        function render() {
+            const mVal = document.getElementById("monthFilter").value;
+            const gVal = document.getElementById("groupFilter").value;
+
+            // 1. Calcular KPIs conforme filtros
+            let entradas = 0, saidas = 0, saldo = 0, media = 0;
+            let periodoLabel = mVal === "ALL" ? "Ano completo" : monthlyData[mVal]?.label;
+
+            if (gVal === "ALL") {
+                if (mVal === "ALL") {
+                    entradas = monthlyData.reduce((s, d) => s + d.entradas, 0);
+                    saidas = monthlyData.reduce((s, d) => s + d.saidas, 0);
+                    saldo = monthlyData.reduce((s, d) => s + d.saldo, 0);
+                    media = monthlyData.length ? saldo / monthlyData.length : 0;
+                } else {
+                    const d = monthlyData[Number(mVal)];
+                    entradas = d.entradas;
+                    saidas = d.saidas;
+                    saldo = d.saldo;
+                    media = saldo;
+                }
+            } else {
+                const grp = groupData.find(g => g.name === gVal);
+                if (grp) {
+                    const vals = mVal === "ALL" ? grp.months : [grp.months[Number(mVal)]];
+                    entradas = vals.filter(v => v > 0).reduce((a, b) => a + b, 0);
+                    saidas = vals.filter(v => v < 0).reduce((a, b) => a + Math.abs(b), 0);
+                    saldo = vals.reduce((a, b) => a + b, 0);
+                    media = vals.length ? saldo / vals.length : 0;
+                }
+            }
+
+            document.getElementById("kpiEntradas").textContent = formatBRL(entradas);
+            document.getElementById("kpiSaidas").textContent = formatBRL(saidas);
+
+            const saldoEl = document.getElementById("kpiSaldo");
+            saldoEl.textContent = formatBRL(saldo);
+            saldoEl.className = "kpi-value " + (saldo >= 0 ? "pos" : "neg");
+
+            const mediaEl = document.getElementById("kpiMedia");
+            mediaEl.textContent = formatBRL(media);
+            mediaEl.className = "kpi-value " + (media >= 0 ? "pos" : "neg");
+
+            document.getElementById("kpiEntradasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
+            document.getElementById("kpiSaidasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
+
+            // 2. Renderizar Lista de Grupos
+            const listEl = document.getElementById("groupList");
+            listEl.innerHTML = "";
+            document.getElementById("groupTitle").textContent =
+                mVal === "ALL" ? "Grupos Financeiros (Total 2026)" : `Grupos Financeiros (${monthlyData[mVal]?.label})`;
+
+            groupData.forEach(g => {
+                const val = mVal === "ALL" ? g.total : g.months[Number(mVal)];
+                const div = document.createElement("div");
+                div.className = "group-item" + (g.name === gVal ? " active" : "");
+                const cls = val > 0 ? "pos" : (val < 0 ? "neg" : "neutral");
+                div.innerHTML = `<span>${g.name}</span><span class="${cls}">${formatBRL(val)}</span>`;
+                listEl.appendChild(div);
+            });
+
+            // 3. Renderizar Gráfico
+            renderChart(mVal, gVal);
+        }
+
+        function renderChart(mVal, gVal) {
+            const ctx = document.getElementById("mainChart").getContext("2d");
+            const labels = monthlyData.map(d => d.label);
+
+            let entSeries, saiSeries;
+            if (gVal === "ALL") {
+                entSeries = monthlyData.map(d => d.entradas);
+                saiSeries = monthlyData.map(d => d.saidas);
+                document.getElementById("chartTitle").textContent = "Entradas vs. Saídas por Mês (2026)";
+            } else {
+                const grp = groupData.find(g => g.name === gVal);
+                entSeries = grp ? grp.months.map(v => (v > 0 ? v : 0)) : [];
+                saiSeries = grp ? grp.months.map(v => (v < 0 ? Math.abs(v) : 0)) : [];
+                document.getElementById("chartTitle").textContent = `Entradas vs. Saídas — ${gVal}`;
+            }
+
+            const entColors = entSeries.map((_, i) =>
+                mVal === "ALL" || Number(mVal) === i ? "#7c3aed" : "rgba(124, 58, 237, 0.2)"
+            );
+            const saiColors = saiSeries.map((_, i) =>
+                mVal === "ALL" || Number(mVal) === i ? "#ef4444" : "rgba(239, 68, 68, 0.2)"
+            );
+
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels,
+                    datasets: [
+                        { label: "Entradas", data: entSeries, backgroundColor: entColors, borderRadius: 4 },
+                        { label: "Saídas", data: saiSeries, backgroundColor: saiColors, borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${formatBRL(ctx.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: (v) => formatBRL(v) }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadData() {
+            if (URL_RESUMO_MENSAL.includes("COLE_AQUI") || URL_RESUMO_GRUPO.includes("COLE_AQUI")) {
+                setStatus("error", "Substitua as constantes URL_RESUMO_MENSAL e URL_RESUMO_GRUPO pelos links CSV publicados da sua planilha.");
+                return;
+            }
+
+            setStatus("loading", "Carregando dados da planilha...");
+            try {
+                // Parâmetro t= evita cache local do navegador
+                const bust = "&t=" + Date.now();
+                const [mensalRaw, grupoRaw] = await Promise.all([
+                    fetchCSV(URL_RESUMO_MENSAL + bust),
+                    fetchCSV(URL_RESUMO_GRUPO + bust)
+                ]);
+
+                monthlyData = parseMonthlyCSV(mensalRaw);
+                groupData = parseGroupCSV(grupoRaw);
+
+                populateFilters();
+                render();
+                setStatus("", "");
+                document.getElementById("subtitle").textContent =
+                    "Última sincronização: " + new Date().toLocaleString("pt-BR");
+            } catch (err) {
+                console.error(err);
+                const msg = err?.message || String(err);
+                if (window.location.protocol === "file:") {
+                    setStatus(
+                        "error",
+                        "Erro de CORS ao abrir o arquivo diretamente (file://). O Google Sheets bloqueia requisições de origem local 'null'. Sirva a pasta via HTTP local (ex.: python3 -m http.server 8000) e abra http://localhost:8000/index.html."
+                    );
+                } else {
+                    setStatus("error", "Erro ao carregar CSVs: " + msg);
+                }
+            }
+        }
+
+        document.getElementById("monthFilter").addEventListener("change", render);
+        document.getElementById("groupFilter").addEventListener("change", render);
+
+        loadData();
+    </script>
+</body>
+
+</html>
