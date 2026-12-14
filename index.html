@@ -88,7 +88,7 @@
 
         .kpis {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 16px;
             margin-bottom: 24px;
         }
@@ -257,11 +257,6 @@
             <div class="kpi-card highlight">
                 <div class="kpi-label">Saldo Total</div>
                 <div class="kpi-value" id="kpiSaldoTotal">R$ 0,00</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Média Mensal</div>
-                <div class="kpi-value" id="kpiMedia">R$ 0,00</div>
-                <div class="kpi-sub">Saldo médio por mês</div>
             </div>
         </section>
 
@@ -436,7 +431,7 @@
             const gVal = document.getElementById("groupFilter").value;
 
             // 1. Calcular KPIs conforme filtros
-            let entradas = 0, saidas = 0, saldo = 0, media = 0;
+            let entradas = 0, saidas = 0, saldo = 0;
             let periodoLabel = mVal === "ALL" ? "Ano completo" : monthlyData[mVal]?.label;
 
             if (gVal === "ALL") {
@@ -444,13 +439,11 @@
                     entradas = monthlyData.reduce((s, d) => s + d.entradas, 0);
                     saidas = monthlyData.reduce((s, d) => s + d.saidas, 0);
                     saldo = monthlyData.reduce((s, d) => s + d.saldo, 0);
-                    media = monthlyData.length ? saldo / monthlyData.length : 0;
                 } else {
                     const d = monthlyData[Number(mVal)];
                     entradas = d.entradas;
                     saidas = d.saidas;
                     saldo = d.saldo;
-                    media = saldo;
                 }
             } else {
                 const grp = groupData.find(g => g.name === gVal);
@@ -459,7 +452,6 @@
                     entradas = vals.filter(v => v > 0).reduce((a, b) => a + b, 0);
                     saidas = vals.filter(v => v < 0).reduce((a, b) => a + Math.abs(b), 0);
                     saldo = vals.reduce((a, b) => a + b, 0);
-                    media = vals.length ? saldo / vals.length : 0;
                 }
             }
 
@@ -479,10 +471,6 @@
             const saldoTotalEl = document.getElementById("kpiSaldoTotal");
             saldoTotalEl.textContent = formatBRL(saldoTotal);
             saldoTotalEl.className = "kpi-value " + (saldoTotal >= 0 ? "pos" : "neg");
-
-            const mediaEl = document.getElementById("kpiMedia");
-            mediaEl.textContent = formatBRL(media);
-            mediaEl.className = "kpi-value " + (media >= 0 ? "pos" : "neg");
 
             document.getElementById("kpiEntradasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
             document.getElementById("kpiSaidasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
