@@ -88,7 +88,7 @@
 
         .kpis {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
             gap: 16px;
             margin-bottom: 24px;
         }
@@ -99,6 +99,11 @@
             border-radius: 12px;
             padding: 20px;
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .kpi-card.highlight {
+            border-color: #ddd6fe;
+            background: #faf8ff;
         }
 
         .kpi-label {
@@ -247,7 +252,12 @@
             <div class="kpi-card">
                 <div class="kpi-label">Resultado Líquido</div>
                 <div class="kpi-value" id="kpiSaldo">R$ 0,00</div>
-                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas</div>
+                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas (2026)</div>
+            </div>
+            <div class="kpi-card highlight">
+                <div class="kpi-label">Saldo Total</div>
+                <div class="kpi-value" id="kpiSaldoTotal">R$ 0,00</div>
+                <div class="kpi-sub" id="kpiSaldoTotalSub">Inclui saldo anterior</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Média Mensal</div>
@@ -285,7 +295,8 @@
             "set./2026", "out./2026", "nov./2026", "dez./2026"
         ];
 
-        let monthlyData = []; // [{ label, entradas, saidas, saldo }]
+        let monthlyData = []; // [{ label, entradas, saidas, saldo, acumulado }]
+        let saldoAnterior = { label: "dez./2025", valor: 0 };
         let groupData = [];   // [{ name, months: [12], total }]
         let chartInstance = null;
 
@@ -337,22 +348,38 @@
             const colEnt = header.indexOf("Entradas");
             const colSai = header.indexOf("Saídas");
             const colSal = header.indexOf("Saldo do Mês");
+            const colAcum = header.indexOf("Saldo Acumulado");
 
-            const result = [];
+            const months = [];
+            let prevBalance = { label: "dez./2025", valor: 0 };
+            let runningSaldo = 0;
+
             for (let i = headerIdx + 1; i < rows.length; i++) {
                 const row = rows[i];
                 const mesRaw = String(row[colMes] || "").trim();
                 if (!mesRaw || mesRaw.toLowerCase().includes("total")) break;
 
-                result.push({
-                    label: MONTH_LABELS[result.length] || mesRaw,
+                // Linha de saldo anterior (ex.: dez./2025) não entra nos 12 meses de 2026
+                if (!mesRaw.includes("2026")) {
+                    const valSal = row[colSal] ? parseBRL(row[colSal]) : 0;
+                    const valAcum = colAcum !== -1 && row[colAcum] ? parseBRL(row[colAcum]) : 0;
+                    prevBalance = { label: mesRaw, valor: valSal || valAcum };
+                    continue;
+                }
+
+                const saldoMes = parseBRL(row[colSal]);
+                runningSaldo += saldoMes;
+
+                months.push({
+                    label: MONTH_LABELS[months.length] || mesRaw,
                     entradas: parseBRL(row[colEnt]),
                     saidas: Math.abs(parseBRL(row[colSai])),
-                    saldo: parseBRL(row[colSal])
+                    saldo: saldoMes,
+                    acumulado: runningSaldo
                 });
-                if (result.length === 12) break;
+                if (months.length === 12) break;
             }
-            return result;
+            return { months, saldoAnterior: prevBalance };
         }
 
         function parseGroupCSV(rows) {
@@ -443,6 +470,28 @@
             const saldoEl = document.getElementById("kpiSaldo");
             saldoEl.textContent = formatBRL(saldo);
             saldoEl.className = "kpi-value " + (saldo >= 0 ? "pos" : "neg");
+
+            // Saldo Total = Saldo Anterior (dez./2025) + Saldo Acumulado de 2026 até o período selecionado
+            const acum2026 = mVal === "ALL"
+                ? monthlyData.reduce((s, d) => s + d.saldo, 0)
+                : (monthlyData[Number(mVal)]?.acumulado || 0);
+            const saldoTotal = saldoAnterior.valor + acum2026;
+
+            const saldoTotalEl = document.getElementById("kpiSaldoTotal");
+            saldoTotalEl.textContent = formatBRL(saldoTotal);
+            saldoTotalEl.className = "kpi-value " + (saldoTotal >= 0 ? "pos" : "neg");
+
+            const baseTexto = `${saldoAnterior.label}: ${formatBRL(saldoAnterior.valor)}`;
+            const saldoTotalSubEl = document.getElementById("kpiSaldoTotalSub");
+            if (gVal !== "ALL") {
+                saldoTotalSubEl.textContent = mVal === "ALL"
+                    ? `Caixa geral (${baseTexto})`
+                    : `Caixa geral até ${periodoLabel} (${baseTexto})`;
+            } else {
+                saldoTotalSubEl.textContent = mVal === "ALL"
+                    ? `Inclui ${baseTexto}`
+                    : `Acumulado até ${periodoLabel} (${baseTexto})`;
+            }
 
             const mediaEl = document.getElementById("kpiMedia");
             mediaEl.textContent = formatBRL(media);
@@ -538,7 +587,9 @@
                     fetchCSV(URL_RESUMO_GRUPO + bust)
                 ]);
 
-                monthlyData = parseMonthlyCSV(mensalRaw);
+                const parsedMonthly = parseMonthlyCSV(mensalRaw);
+                monthlyData = parsedMonthly.months;
+                saldoAnterior = parsedMonthly.saldoAnterior;
                 groupData = parseGroupCSV(grupoRaw);
 
                 populateFilters();
