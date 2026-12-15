@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bloco Maluco Beleza — Painel de Controle Financeiro 2026</title>
+    <title>Bloco Maluco Beleza — Painel de Controle Financeiro 2027</title>
     <link rel="icon" type="image/png" href="Logo.png" />
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -315,14 +315,14 @@
                 <img src="Logo.png" alt="Logo Bloco Maluco Beleza" class="brand-logo" />
                 <div class="brand-text">
                     <h1>Bloco Maluco Beleza</h1>
-                    <div class="brand-tagline" id="brandTagline">Painel de Controle Financeiro 2026</div>
+                    <div class="brand-tagline" id="brandTagline">Painel de Controle Financeiro 2027</div>
                     <p id="subtitle">Dados sincronizados com Google Sheets</p>
                 </div>
             </div>
             <div class="controls">
                 <select id="yearFilter" aria-label="Selecionar ano">
+                    <option value="2027" selected>2027</option>
                     <option value="2026">2026</option>
-                    <option value="2027">2027</option>
                 </select>
                 <select id="monthFilter" aria-label="Filtrar por mês">
                     <option value="ALL">Todos os meses</option>
@@ -350,7 +350,7 @@
             <div class="kpi-card">
                 <div class="kpi-label">Resultado Líquido</div>
                 <div class="kpi-value" id="kpiSaldo">R$ 0,00</div>
-                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas (2026)</div>
+                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas (2027)</div>
             </div>
             <div class="kpi-card highlight">
                 <div class="kpi-label">Saldo Total</div>
@@ -360,14 +360,14 @@
 
         <section class="grid">
             <div class="panel">
-                <h2 id="chartTitle">Entradas vs. Saídas por Mês (2026)</h2>
+                <h2 id="chartTitle">Entradas vs. Saídas por Mês (2027)</h2>
                 <div class="chart-wrap">
                     <canvas id="mainChart"></canvas>
                 </div>
             </div>
 
             <div class="panel">
-                <h2 id="groupTitle">Grupos Financeiros (Total 2026)</h2>
+                <h2 id="groupTitle">Grupos Financeiros (Total 2027)</h2>
                 <div class="group-list" id="groupList"></div>
             </div>
         </section>
@@ -377,6 +377,7 @@
         // =========================================================================
         // LINKS CSV PUBLICADOS DO GOOGLE SHEETS POR ANO
         // =========================================================================
+        const DEFAULT_YEAR = 2027;
         const YEAR_CONFIGS = {
             2026: {
                 year: 2026,
@@ -399,9 +400,9 @@
             return MONTH_SHORT.map(m => `${m}/${year}`);
         }
 
-        let currentYear = 2026;
+        let currentYear = DEFAULT_YEAR;
         let monthlyData = []; // [{ label, entradas, saidas, saldo, acumulado }]
-        let saldoAnterior = { label: "dez./2025", valor: 0 };
+        let saldoAnterior = { label: `dez./${DEFAULT_YEAR - 1}`, valor: 0 };
         let groupData = [];   // [{ name, entradas: [12], saidas: [12], months: [12], totalEntradas, totalSaidas, total }]
         let chartInstance = null;
         let loadToken = 0;
@@ -482,33 +483,26 @@
         }
 
         function parseLedgerCSV(rows, targetYear) {
-            const isEntCol = h => h === "entrada" || h === "entradas";
-            const isSaiCol = h => h === "saida" || h === "saidas";
+            // Encontra a linha de cabeçalho que contém "Data", "Grupo" e "Movimentação"
             const isMovCol = h =>
                 h === "movimentacao" ||
                 h === "movimentacoes" ||
                 h === "valor" ||
                 h === "valores";
 
-            // Suporta tanto colunas separadas (Entrada/Saída) quanto coluna única (Movimentação)
             const headerIdx = rows.findIndex(r => {
                 const norm = r.map(normalizeText);
-                const hasDual = norm.some(isEntCol) && norm.some(isSaiCol);
-                const hasSingle = norm.some(isMovCol);
-                return norm.includes("data") && norm.includes("grupo") && (hasDual || hasSingle);
+                return norm.includes("data") && norm.includes("grupo") && norm.some(isMovCol);
             });
             if (headerIdx === -1) {
-                throw new Error("Cabeçalho não encontrado na planilha (esperado: Data, Descrição, Grupo e Movimentação ou Entrada/Saída).");
+                throw new Error("Cabeçalho não encontrado na planilha (esperado: Data, Descrição, Grupo, Movimentação).");
             }
 
             const header = rows[headerIdx].map(normalizeText);
             const colData = header.indexOf("data");
             const colGrupo = header.indexOf("grupo");
-            const colEnt = header.findIndex(isEntCol);
-            const colSai = header.findIndex(isSaiCol);
             const colMov = header.findIndex(isMovCol);
             const colSaldo = header.findIndex(h => h.startsWith("saldo"));
-            const isDualFormat = colEnt !== -1 && colSai !== -1;
 
             const months = getMonthLabels(targetYear).map(label => ({
                 label,
@@ -529,16 +523,9 @@
                 const grupoRaw = String(row[colGrupo] || "").trim();
                 const grupoNorm = normalizeText(grupoRaw);
 
-                let entVal = 0;
-                let saiVal = 0;
-                if (isDualFormat) {
-                    entVal = parseBRL(row[colEnt]);
-                    saiVal = Math.abs(parseBRL(row[colSai]));
-                } else {
-                    const movVal = parseBRL(row[colMov]);
-                    entVal = movVal > 0 ? movVal : 0;
-                    saiVal = movVal < 0 ? Math.abs(movVal) : 0;
-                }
+                const movVal = parseBRL(row[colMov]);
+                const entVal = movVal > 0 ? movVal : 0;
+                const saiVal = movVal < 0 ? Math.abs(movVal) : 0;
                 const saldoContaVal = colSaldo !== -1 ? parseBRL(row[colSaldo]) : 0;
 
                 // Ignora eventuais linhas de totalização
@@ -548,7 +535,7 @@
 
                 // Linha de saldo anterior (ex.: 31/12 do ano anterior ou grupo "Saldo anterior")
                 if (grupoNorm === "saldo anterior" || (parsedDate && parsedDate.year < targetYear)) {
-                    const delta = (entVal !== 0 || saiVal !== 0) ? (entVal - saiVal) : saldoContaVal;
+                    const delta = movVal !== 0 ? movVal : saldoContaVal;
                     prevBalance.valor = round2(prevBalance.valor + delta);
                     if (parsedDate) {
                         prevBalance.label = `${String(parsedDate.month).padStart(2, "0")}/${parsedDate.year}`;
@@ -842,12 +829,12 @@
             loadData();
         }
 
-        // Permite abrir já em um ano específico via ?ano=2027 (padrão: 2026)
+        // Permite abrir já em um ano específico via ?ano=2026 (padrão: DEFAULT_YEAR)
         const urlYear = Number(new URLSearchParams(window.location.search).get("ano"));
         if (YEAR_CONFIGS[urlYear]) {
             currentYear = urlYear;
-            document.getElementById("yearFilter").value = String(urlYear);
         }
+        document.getElementById("yearFilter").value = String(currentYear);
 
         document.getElementById("yearFilter").addEventListener("change", handleYearChange);
         document.getElementById("monthFilter").addEventListener("change", render);
