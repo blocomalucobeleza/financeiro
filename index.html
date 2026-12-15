@@ -645,34 +645,45 @@
                     ? "Entradas - Saídas (2026)"
                     : `Entradas - Saídas • ${subSuffix}`;
 
-            // 2. Renderizar Lista de Grupos
+            // 2. Renderizar Lista de Grupos (apenas grupos com valor diferente de zero)
             const listEl = document.getElementById("groupList");
             listEl.innerHTML = "";
             document.getElementById("groupTitle").textContent =
                 mVal === "ALL" ? "Grupos Financeiros (Total 2026)" : `Grupos Financeiros (${monthlyData[mVal]?.label})`;
 
-            groupData.forEach(g => {
-                const val = mVal === "ALL" ? g.total : g.months[Number(mVal)];
-                const div = document.createElement("div");
-                div.className = "group-item" + (g.name === gVal ? " active" : "");
-                div.title = g.name === gVal ? "Clique para mostrar todos os grupos" : `Clique para filtrar por ${g.name}`;
+            const visibleGroups = groupData
+                .map(g => ({ g, val: round2(mVal === "ALL" ? g.total : g.months[Number(mVal)]) }))
+                .filter(item => item.val !== 0);
 
-                const nameSpan = document.createElement("span");
-                nameSpan.textContent = g.name;
+            if (visibleGroups.length === 0) {
+                const emptyDiv = document.createElement("div");
+                emptyDiv.className = "group-item neutral";
+                emptyDiv.style.cursor = "default";
+                emptyDiv.textContent = "Nenhuma movimentação neste período";
+                listEl.appendChild(emptyDiv);
+            } else {
+                visibleGroups.forEach(({ g, val }) => {
+                    const div = document.createElement("div");
+                    div.className = "group-item" + (g.name === gVal ? " active" : "");
+                    div.title = g.name === gVal ? "Clique para mostrar todos os grupos" : `Clique para filtrar por ${g.name}`;
 
-                const valSpan = document.createElement("span");
-                valSpan.className = val > 0 ? "pos" : (val < 0 ? "neg" : "neutral");
-                valSpan.textContent = formatBRL(val);
+                    const nameSpan = document.createElement("span");
+                    nameSpan.textContent = g.name;
 
-                div.appendChild(nameSpan);
-                div.appendChild(valSpan);
-                div.addEventListener("click", () => {
-                    const gSelect = document.getElementById("groupFilter");
-                    gSelect.value = gSelect.value === g.name ? "ALL" : g.name;
-                    render();
+                    const valSpan = document.createElement("span");
+                    valSpan.className = val > 0 ? "pos" : "neg";
+                    valSpan.textContent = formatBRL(val);
+
+                    div.appendChild(nameSpan);
+                    div.appendChild(valSpan);
+                    div.addEventListener("click", () => {
+                        const gSelect = document.getElementById("groupFilter");
+                        gSelect.value = gSelect.value === g.name ? "ALL" : g.name;
+                        render();
+                    });
+                    listEl.appendChild(div);
                 });
-                listEl.appendChild(div);
-            });
+            }
 
             // 3. Renderizar Gráfico
             renderChart(mVal, gVal);
