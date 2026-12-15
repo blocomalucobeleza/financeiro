@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bloco Maluco Beleza — Painel de Controle Financeiro 2027</title>
+    <title>Bloco Maluco Beleza — Painel de Controle Financeiro 2026</title>
     <link rel="icon" type="image/png" href="Logo.png" />
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -315,14 +315,14 @@
                 <img src="Logo.png" alt="Logo Bloco Maluco Beleza" class="brand-logo" />
                 <div class="brand-text">
                     <h1>Bloco Maluco Beleza</h1>
-                    <div class="brand-tagline" id="brandTagline">Painel de Controle Financeiro 2027</div>
+                    <div class="brand-tagline" id="brandTagline">Painel de Controle Financeiro 2026</div>
                     <p id="subtitle">Dados sincronizados com Google Sheets</p>
                 </div>
             </div>
             <div class="controls">
                 <select id="yearFilter" aria-label="Selecionar ano">
-                    <option value="2027" selected>2027</option>
-                    <option value="2026">2026</option>
+                    <option value="2026" selected>2026</option>
+                    <option value="2027">2027</option>
                 </select>
                 <select id="monthFilter" aria-label="Filtrar por mês">
                     <option value="ALL">Todos os meses</option>
@@ -350,7 +350,7 @@
             <div class="kpi-card">
                 <div class="kpi-label">Resultado Líquido</div>
                 <div class="kpi-value" id="kpiSaldo">R$ 0,00</div>
-                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas (2027)</div>
+                <div class="kpi-sub" id="kpiSaldoSub">Entradas - Saídas (2026)</div>
             </div>
             <div class="kpi-card highlight">
                 <div class="kpi-label">Saldo Total</div>
@@ -360,14 +360,14 @@
 
         <section class="grid">
             <div class="panel">
-                <h2 id="chartTitle">Entradas vs. Saídas por Mês (2027)</h2>
+                <h2 id="chartTitle">Entradas vs. Saídas por Mês (2026)</h2>
                 <div class="chart-wrap">
                     <canvas id="mainChart"></canvas>
                 </div>
             </div>
 
             <div class="panel">
-                <h2 id="groupTitle">Grupos Financeiros (Total 2027)</h2>
+                <h2 id="groupTitle">Grupos Financeiros (Total 2026)</h2>
                 <div class="group-list" id="groupList"></div>
             </div>
         </section>
@@ -470,6 +470,9 @@
         function updateYearUI(year) {
             document.title = `Bloco Maluco Beleza — Painel de Controle Financeiro ${year}`;
             document.getElementById("brandTagline").textContent = `Painel de Controle Financeiro ${year}`;
+            document.getElementById("kpiSaldoSub").textContent = `Entradas - Saídas (${year})`;
+            document.getElementById("chartTitle").textContent = `Entradas vs. Saídas por Mês (${year})`;
+            document.getElementById("groupTitle").textContent = `Grupos Financeiros (Total ${year})`;
         }
 
         async function fetchCSV(url) {
