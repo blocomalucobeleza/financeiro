@@ -250,6 +250,12 @@
             background: #f7fcfe;
             border: 1px solid #e1f2f8;
             font-size: 0.9rem;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .group-item:hover {
+            border-color: var(--cyan-border);
         }
 
         .group-item.active {
@@ -361,10 +367,10 @@
 
     <script>
         // =========================================================================
-        // COLE AQUI OS LINKS CSV PUBLICADOS DO GOOGLE SHEETS
+        // LINK CSV PUBLICADO DO GOOGLE SHEETS
         // =========================================================================
-        const URL_RESUMO_MENSAL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT8opKAOrbW1Cl7VMcpQehVSL6haEkBtHHEcGeBKRxjU1moKcyI4EVkyd_3YyI2dDeqFlJjF7xlhmFE/pub?gid=20260001&single=true&output=csv";
-        const URL_RESUMO_GRUPO = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT8opKAOrbW1Cl7VMcpQehVSL6haEkBtHHEcGeBKRxjU1moKcyI4EVkyd_3YyI2dDeqFlJjF7xlhmFE/pub?gid=20260002&single=true&output=csv";
+        const URL_PLANILHA = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSDXNuDIzmGwY2WDu9Dgh_uugKk3Npi1pTrMuR8nh87cUi-sUpbhxl7BHsvieNRBYZUCLpyXRBqNa0Y/pub?gid=648992939&single=true&output=csv";
+        const TARGET_YEAR = 2026;
         // =========================================================================
 
         const MONTH_LABELS = [
@@ -375,15 +381,28 @@
 
         let monthlyData = []; // [{ label, entradas, saidas, saldo, acumulado }]
         let saldoAnterior = { label: "dez./2025", valor: 0 };
-        let groupData = [];   // [{ name, months: [12], total }]
+        let groupData = [];   // [{ name, entradas: [12], saidas: [12], months: [12], totalEntradas, totalSaidas, total }]
         let chartInstance = null;
+
+        function round2(n) {
+            const r = Math.round((n + Number.EPSILON) * 100) / 100;
+            return Object.is(r, -0) ? 0 : r;
+        }
+
+        function normalizeText(val) {
+            return String(val || "")
+                .trim()
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+        }
 
         function parseBRL(val) {
             if (typeof val === "number") return val;
             if (!val) return 0;
             let s = String(val).trim();
-            const isNeg = s.includes("-") || s.includes("\u2212");
-            s = s.replace(/[R$\s\-\u2212]/g, "");
+            const isNeg = s.includes("-") || s.includes("\u2212") || (s.startsWith("(") && s.endsWith(")"));
+            s = s.replace(/[R$\s\-\u2212()]/g, "");
             if (s.includes(",") && s.includes(".")) {
                 s = s.replace(/\./g, "").replace(",", ".");
             } else if (s.includes(",")) {
@@ -393,8 +412,30 @@
             return isNeg ? -Math.abs(num) : num;
         }
 
+        function parseDateBR(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            const br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (br) {
+                return {
+                    day: parseInt(br[1], 10),
+                    month: parseInt(br[2], 10),
+                    year: parseInt(br[3], 10)
+                };
+            }
+            const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+            if (iso) {
+                return {
+                    day: parseInt(iso[3], 10),
+                    month: parseInt(iso[2], 10),
+                    year: parseInt(iso[1], 10)
+                };
+            }
+            return null;
+        }
+
         function formatBRL(num) {
-            return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+            return round2(num).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
         }
 
         function setStatus(type, msg) {
@@ -413,75 +454,109 @@
             return parsed.data;
         }
 
-        function parseMonthlyCSV(rows) {
-            // Encontra a linha de cabeçalho que contém "Mês" e "Entradas"
-            const headerIdx = rows.findIndex(r =>
-                r.some(c => String(c).trim() === "Mês") &&
-                r.some(c => String(c).trim() === "Entradas")
-            );
-            if (headerIdx === -1) throw new Error("Cabeçalho não encontrado em Resumo_Mensal_2026.");
+        function parseLedgerCSV(rows) {
+            // Encontra a linha de cabeçalho que contém "Data", "Grupo", "Entrada" e "Saída"
+            const headerIdx = rows.findIndex(r => {
+                const norm = r.map(normalizeText);
+                return norm.includes("data") &&
+                    norm.includes("grupo") &&
+                    (norm.includes("entrada") || norm.includes("entradas")) &&
+                    (norm.includes("saida") || norm.includes("saidas"));
+            });
+            if (headerIdx === -1) {
+                throw new Error("Cabeçalho não encontrado na planilha (esperado: Data, Descrição, Grupo, Entrada, Saída).");
+            }
 
-            const header = rows[headerIdx].map(c => String(c).trim());
-            const colMes = header.indexOf("Mês");
-            const colEnt = header.indexOf("Entradas");
-            const colSai = header.indexOf("Saídas");
-            const colSal = header.indexOf("Saldo do Mês");
-            const colAcum = header.indexOf("Saldo Acumulado");
+            const header = rows[headerIdx].map(normalizeText);
+            const colData = header.indexOf("data");
+            const colGrupo = header.indexOf("grupo");
+            const colEnt = header.findIndex(h => h === "entrada" || h === "entradas");
+            const colSai = header.findIndex(h => h === "saida" || h === "saidas");
+            const colSaldo = header.findIndex(h => h.startsWith("saldo"));
 
-            const months = [];
+            const months = MONTH_LABELS.map(label => ({
+                label,
+                entradas: 0,
+                saidas: 0,
+                saldo: 0,
+                acumulado: 0
+            }));
+
+            const groupMap = new Map();
             let prevBalance = { label: "dez./2025", valor: 0 };
-            let runningSaldo = 0;
 
             for (let i = headerIdx + 1; i < rows.length; i++) {
                 const row = rows[i];
-                const mesRaw = String(row[colMes] || "").trim();
-                if (!mesRaw || mesRaw.toLowerCase().includes("total")) break;
+                if (!row || row.every(c => !String(c || "").trim())) continue;
 
-                // Linha de saldo anterior (ex.: dez./2025) não entra nos 12 meses de 2026
-                if (!mesRaw.includes("2026")) {
-                    const valSal = row[colSal] ? parseBRL(row[colSal]) : 0;
-                    const valAcum = colAcum !== -1 && row[colAcum] ? parseBRL(row[colAcum]) : 0;
-                    prevBalance = { label: mesRaw, valor: valSal || valAcum };
+                const parsedDate = parseDateBR(row[colData]);
+                const grupoRaw = String(row[colGrupo] || "").trim();
+                const grupoNorm = normalizeText(grupoRaw);
+
+                const entVal = parseBRL(row[colEnt]);
+                const saiVal = Math.abs(parseBRL(row[colSai]));
+                const saldoContaVal = colSaldo !== -1 ? parseBRL(row[colSaldo]) : 0;
+
+                // Ignora eventuais linhas de totalização
+                if (grupoNorm.startsWith("total") || normalizeText(row[colData]).startsWith("total")) {
                     continue;
                 }
 
-                const saldoMes = parseBRL(row[colSal]);
-                runningSaldo += saldoMes;
-
-                months.push({
-                    label: MONTH_LABELS[months.length] || mesRaw,
-                    entradas: parseBRL(row[colEnt]),
-                    saidas: Math.abs(parseBRL(row[colSai])),
-                    saldo: saldoMes,
-                    acumulado: runningSaldo
-                });
-                if (months.length === 12) break;
-            }
-            return { months, saldoAnterior: prevBalance };
-        }
-
-        function parseGroupCSV(rows) {
-            const headerIdx = rows.findIndex(r => r.some(c => String(c).trim() === "Grupo"));
-            if (headerIdx === -1) throw new Error("Cabeçalho não encontrado em Resumo_Grupo_Mensal_2026.");
-
-            const header = rows[headerIdx].map(c => String(c).trim());
-            const colGrupo = header.indexOf("Grupo");
-            const colTotal = header.indexOf("Total 2026");
-
-            const result = [];
-            for (let i = headerIdx + 1; i < rows.length; i++) {
-                const row = rows[i];
-                const name = String(row[colGrupo] || "").trim();
-                if (!name || name.toLowerCase().startsWith("total")) break;
-
-                const months = [];
-                for (let m = 1; m <= 12; m++) {
-                    months.push(parseBRL(row[colGrupo + m]));
+                // Linha de saldo anterior (ex.: 31/12/2025 ou grupo "Saldo anterior")
+                if (grupoNorm === "saldo anterior" || (parsedDate && parsedDate.year < TARGET_YEAR)) {
+                    const delta = (entVal !== 0 || saiVal !== 0) ? (entVal - saiVal) : saldoContaVal;
+                    prevBalance.valor = round2(prevBalance.valor + delta);
+                    if (parsedDate) {
+                        prevBalance.label = `${String(parsedDate.month).padStart(2, "0")}/${parsedDate.year}`;
+                    }
+                    continue;
                 }
-                const total = colTotal !== -1 ? parseBRL(row[colTotal]) : months.reduce((a, b) => a + b, 0);
-                result.push({ name, months, total });
+
+                if (!parsedDate || parsedDate.year !== TARGET_YEAR) continue;
+
+                const mIdx = parsedDate.month - 1;
+                if (mIdx < 0 || mIdx > 11) continue;
+
+                // Atualiza resumo mensal
+                months[mIdx].entradas = round2(months[mIdx].entradas + entVal);
+                months[mIdx].saidas = round2(months[mIdx].saidas + saiVal);
+                months[mIdx].saldo = round2(months[mIdx].entradas - months[mIdx].saidas);
+
+                // Atualiza resumo por grupo
+                const groupName = grupoRaw || "Sem grupo";
+                if (!groupMap.has(groupName)) {
+                    groupMap.set(groupName, {
+                        name: groupName,
+                        entradas: Array(12).fill(0),
+                        saidas: Array(12).fill(0),
+                        months: Array(12).fill(0),
+                        totalEntradas: 0,
+                        totalSaidas: 0,
+                        total: 0
+                    });
+                }
+                const grp = groupMap.get(groupName);
+                grp.entradas[mIdx] = round2(grp.entradas[mIdx] + entVal);
+                grp.saidas[mIdx] = round2(grp.saidas[mIdx] + saiVal);
+                grp.months[mIdx] = round2(grp.entradas[mIdx] - grp.saidas[mIdx]);
+                grp.totalEntradas = round2(grp.totalEntradas + entVal);
+                grp.totalSaidas = round2(grp.totalSaidas + saiVal);
+                grp.total = round2(grp.totalEntradas - grp.totalSaidas);
             }
-            return result;
+
+            // Calcula o saldo acumulado de 2026 mês a mês
+            let runningSaldo = 0;
+            for (const m of months) {
+                runningSaldo = round2(runningSaldo + m.saldo);
+                m.acumulado = runningSaldo;
+            }
+
+            // Ordena grupos do maior saldo positivo ao maior saldo negativo (estável entre meses)
+            const groups = Array.from(groupMap.values()).sort((a, b) =>
+                b.total - a.total || a.name.localeCompare(b.name, "pt-BR")
+            );
+
+            return { months, saldoAnterior: prevBalance, groups };
         }
 
         function populateFilters() {
@@ -506,8 +581,8 @@
                 gSelect.appendChild(opt);
             });
 
-            if (curM) mSelect.value = curM;
-            if (curG) gSelect.value = curG;
+            if (curM && [...mSelect.options].some(o => o.value === curM)) mSelect.value = curM;
+            if (curG && [...gSelect.options].some(o => o.value === curG)) gSelect.value = curG;
         }
 
         function render() {
@@ -532,10 +607,16 @@
             } else {
                 const grp = groupData.find(g => g.name === gVal);
                 if (grp) {
-                    const vals = mVal === "ALL" ? grp.months : [grp.months[Number(mVal)]];
-                    entradas = vals.filter(v => v > 0).reduce((a, b) => a + b, 0);
-                    saidas = vals.filter(v => v < 0).reduce((a, b) => a + Math.abs(b), 0);
-                    saldo = vals.reduce((a, b) => a + b, 0);
+                    if (mVal === "ALL") {
+                        entradas = grp.totalEntradas;
+                        saidas = grp.totalSaidas;
+                        saldo = grp.total;
+                    } else {
+                        const idx = Number(mVal);
+                        entradas = grp.entradas[idx];
+                        saidas = grp.saidas[idx];
+                        saldo = grp.months[idx];
+                    }
                 }
             }
 
@@ -544,20 +625,25 @@
 
             const saldoEl = document.getElementById("kpiSaldo");
             saldoEl.textContent = formatBRL(saldo);
-            saldoEl.className = "kpi-value " + (saldo >= 0 ? "pos" : "neg");
+            saldoEl.className = "kpi-value " + (round2(saldo) >= 0 ? "pos" : "neg");
 
             // Saldo Total = Saldo Anterior (dez./2025) + Saldo Acumulado de 2026 até o período selecionado
             const acum2026 = mVal === "ALL"
                 ? monthlyData.reduce((s, d) => s + d.saldo, 0)
                 : (monthlyData[Number(mVal)]?.acumulado || 0);
-            const saldoTotal = saldoAnterior.valor + acum2026;
+            const saldoTotal = round2(saldoAnterior.valor + acum2026);
 
             const saldoTotalEl = document.getElementById("kpiSaldoTotal");
             saldoTotalEl.textContent = formatBRL(saldoTotal);
             saldoTotalEl.className = "kpi-value " + (saldoTotal >= 0 ? "pos" : "neg");
 
-            document.getElementById("kpiEntradasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
-            document.getElementById("kpiSaidasSub").textContent = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
+            const subSuffix = periodoLabel + (gVal !== "ALL" ? ` • ${gVal}` : "");
+            document.getElementById("kpiEntradasSub").textContent = subSuffix;
+            document.getElementById("kpiSaidasSub").textContent = subSuffix;
+            document.getElementById("kpiSaldoSub").textContent =
+                mVal === "ALL" && gVal === "ALL"
+                    ? "Entradas - Saídas (2026)"
+                    : `Entradas - Saídas • ${subSuffix}`;
 
             // 2. Renderizar Lista de Grupos
             const listEl = document.getElementById("groupList");
@@ -569,8 +655,22 @@
                 const val = mVal === "ALL" ? g.total : g.months[Number(mVal)];
                 const div = document.createElement("div");
                 div.className = "group-item" + (g.name === gVal ? " active" : "");
-                const cls = val > 0 ? "pos" : (val < 0 ? "neg" : "neutral");
-                div.innerHTML = `<span>${g.name}</span><span class="${cls}">${formatBRL(val)}</span>`;
+                div.title = g.name === gVal ? "Clique para mostrar todos os grupos" : `Clique para filtrar por ${g.name}`;
+
+                const nameSpan = document.createElement("span");
+                nameSpan.textContent = g.name;
+
+                const valSpan = document.createElement("span");
+                valSpan.className = val > 0 ? "pos" : (val < 0 ? "neg" : "neutral");
+                valSpan.textContent = formatBRL(val);
+
+                div.appendChild(nameSpan);
+                div.appendChild(valSpan);
+                div.addEventListener("click", () => {
+                    const gSelect = document.getElementById("groupFilter");
+                    gSelect.value = gSelect.value === g.name ? "ALL" : g.name;
+                    render();
+                });
                 listEl.appendChild(div);
             });
 
@@ -589,8 +689,8 @@
                 document.getElementById("chartTitle").textContent = "Entradas vs. Saídas por Mês (2026)";
             } else {
                 const grp = groupData.find(g => g.name === gVal);
-                entSeries = grp ? grp.months.map(v => (v > 0 ? v : 0)) : [];
-                saiSeries = grp ? grp.months.map(v => (v < 0 ? Math.abs(v) : 0)) : [];
+                entSeries = grp ? grp.entradas : [];
+                saiSeries = grp ? grp.saidas : [];
                 document.getElementById("chartTitle").textContent = `Entradas vs. Saídas — ${gVal}`;
             }
 
@@ -640,24 +740,21 @@
         }
 
         async function loadData() {
-            if (URL_RESUMO_MENSAL.includes("COLE_AQUI") || URL_RESUMO_GRUPO.includes("COLE_AQUI")) {
-                setStatus("error", "Substitua as constantes URL_RESUMO_MENSAL e URL_RESUMO_GRUPO pelos links CSV publicados da sua planilha.");
+            if (!URL_PLANILHA || URL_PLANILHA.includes("COLE_AQUI")) {
+                setStatus("error", "Substitua a constante URL_PLANILHA pelo link CSV publicado da sua planilha.");
                 return;
             }
 
             setStatus("loading", "Carregando dados da planilha...");
             try {
                 // Parâmetro t= evita cache local do navegador
-                const bust = "&t=" + Date.now();
-                const [mensalRaw, grupoRaw] = await Promise.all([
-                    fetchCSV(URL_RESUMO_MENSAL + bust),
-                    fetchCSV(URL_RESUMO_GRUPO + bust)
-                ]);
+                const sep = URL_PLANILHA.includes("?") ? "&" : "?";
+                const rawRows = await fetchCSV(URL_PLANILHA + sep + "t=" + Date.now());
 
-                const parsedMonthly = parseMonthlyCSV(mensalRaw);
-                monthlyData = parsedMonthly.months;
-                saldoAnterior = parsedMonthly.saldoAnterior;
-                groupData = parseGroupCSV(grupoRaw);
+                const parsed = parseLedgerCSV(rawRows);
+                monthlyData = parsed.months;
+                saldoAnterior = parsed.saldoAnterior;
+                groupData = parsed.groups;
 
                 populateFilters();
                 render();
@@ -673,7 +770,7 @@
                         "Erro de CORS ao abrir o arquivo diretamente (file://). O Google Sheets bloqueia requisições de origem local 'null'. Sirva a pasta via HTTP local (ex.: python3 -m http.server 8000) e abra http://localhost:8000/index.html."
                     );
                 } else {
-                    setStatus("error", "Erro ao carregar CSVs: " + msg);
+                    setStatus("error", "Erro ao carregar CSV: " + msg);
                 }
             }
         }
